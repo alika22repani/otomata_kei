@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}AutomataLab - Beranda{% endblock %}
+
+{% block content %}
+
+<section class="hero-section">
+    <div class="container">
+        <span class="badge-pill-soft mb-3">
+            <i class="bi bi-mortarboard"></i> Capstone Project &mdash; Teori Bahasa dan Otomata
+        </span>
+        <h1 class="hero-title mt-3">
+            Menjelajahi <span class="highlight">Teori Bahasa</span><br>
+            dan <span class="highlight">Otomata</span> Secara Interaktif
+        </h1>
+        <p class="hero-subtitle mt-3">
+            AutomataLab adalah platform edukasi interaktif yang memungkinkan Anda memahami,
+            mensimulasikan, dan memvisualisasikan konsep-konsep fundamental dalam Teori Bahasa
+            dan Otomata &mdash; mulai dari Finite State Automata, Regular Expression, Pushdown
+            Automata & Context-Free Grammar, hingga Hierarki Chomsky dan Chomsky Normal Form.
+        </p>
+        <div class="mt-4">
+            <a href="{{ url_for('fsa_page') }}" class="btn btn-primary-gradient me-2">
+                <i class="bi bi-play-fill"></i> Mulai Eksplorasi
+            </a>
+            <a href="#modul" class="btn btn-outline-soft">
+                <i class="bi bi-arrow-down"></i> Lihat Semua Modul
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5" id="modul">
+    <h2 class="section-title text-center">4 Modul Pembelajaran</h2>
+    <p class="section-subtitle text-center mx-auto" style="max-width: 640px;">
+        Setiap modul dilengkapi penjelasan teori, area simulasi interaktif, visualisasi,
+        dan contoh input-output agar mudah dipahami.
+    </p>
+
+    <div class="row g-4">
+        <div class="col-md-6 col-lg-3">
+            <a href="{{ url_for('fsa_page') }}" class="module-card">
+                <div class="module-icon" style="background: rgba(99,102,241,0.15); color: #818cf8;">
+                    <i class="bi bi-diagram-3"></i>
+                </div>
+                <h5>Finite State Automata</h5>
+                <p>Simulasi DFA & NFA, deteksi penerimaan string, dan konversi NFA ke DFA (subset construction).</p>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <a href="{{ url_for('regex_page') }}" class="module-card">
+                <div class="module-icon" style="background: rgba(34,211,238,0.15); color: #22d3ee;">
+                    <i class="bi bi-braces"></i>
+                </div>
+                <h5>Regular Expression</h5>
+                <p>Konversi regex menjadi NFA melalui Thompson's Construction, lalu uji kecocokan string.</p>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <a href="{{ url_for('pda_cfg_page') }}" class="module-card">
+                <div class="module-icon" style="background: rgba(52,211,153,0.15); color: #34d399;">
+                    <i class="bi bi-layers"></i>
+                </div>
+                <h5>PDA & CFG</h5>
+                <p>Simulasi Pushdown Automata dengan stack, serta derivasi string dari Context-Free Grammar.</p>
+            </a>
+        </div>
+        <div class="col-md-6 col-lg-3">
+            <a href="{{ url_for('chomsky_page') }}" class="module-card">
+                <div class="module-icon" style="background: rgba(248,113,113,0.15); color: #f87171;">
+                    <i class="bi bi-diagram-2"></i>
+                </div>
+                <h5>Chomsky & CNF</h5>
+                <p>Pahami Hierarki Chomsky, konversi CFG ke CNF step-by-step, dan pengecekan via algoritma CYK.</p>
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="container py-5">
+    <div class="card-panel">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-7">
+                <h4><i class="bi bi-lightbulb text-warning"></i> Kenapa Teori Bahasa dan Otomata Penting?</h4>
+                <p class="text-secondary mt-3 mb-0" style="line-height: 1.7;">
+                    Teori Bahasa dan Otomata adalah fondasi dari ilmu komputer teoretis yang mendasari
+                    banyak teknologi yang kita gunakan sehari-hari: compiler bahasa pemrograman,
+                    regex pada pencarian teks, validasi input pada form website, hingga desain
+                    parser untuk bahasa alami. Dengan memahami hierarki dari Regular Language
+                    hingga Context-Free Language, kita memahami batas kemampuan mesin komputasi
+                    dalam mengenali suatu pola bahasa.
+                </p>
+            </div>
+            <div class="col-lg-5">
+                <div class="theory-box mb-0">
+                    <strong>Hierarki Chomsky (ringkas):</strong><br>
+                    Type 3 (Regular) &sub; Type 2 (Context-Free) &sub; Type 1 (Context-Sensitive) &sub; Type 0 (Unrestricted)<br><br>
+                    Semakin ke kanan, semakin kuat/umum, namun semakin sulit dianalisis secara efisien.
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

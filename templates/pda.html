@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Modul PDA & CFG - AutomataLab{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+
+    <div class="mb-4">
+        <span class="badge-pill-soft mb-2"><i class="bi bi-layers"></i> Modul 3</span>
+        <h2 class="section-title">Pushdown Automata (PDA) & Context-Free Grammar (CFG)</h2>
+        <p class="section-subtitle mb-0">PDA adalah FSA yang dilengkapi stack (tumpukan memori). CFG adalah himpunan aturan produksi untuk men-generate string. Keduanya setara dalam mengenali Context-Free Language.</p>
+    </div>
+
+    <div class="theory-box">
+        <strong><i class="bi bi-book"></i> Ringkasan Teori:</strong><br>
+        FSA/DFA/NFA tidak bisa mengenali bahasa seperti <code>L = {0<sup>n</sup>1<sup>n</sup>}</code> karena butuh "mengingat" jumlah simbol.
+        <strong>PDA</strong> menambahkan stack: setiap kali baca '0', push ke stack; setiap baca '1', pop dari stack;
+        diterima jika stack kosong di akhir. <strong>CFG</strong> mendefinisikan bahasa yang sama melalui aturan produksi rekursif,
+        misalnya <code>S &rarr; 0S1 | &epsilon;</code>.
+    </div>
+
+    <!-- ============ TAB NAVIGATION ============ -->
+    <ul class="nav nav-pills mb-4" id="pdaCfgTabs">
+        <li class="nav-item">
+            <button class="nav-link active" id="tab-pda-btn" onclick="switchTab('pda')">
+                <i class="bi bi-diagram-3"></i> Simulasi PDA
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" id="tab-cfg-btn" onclick="switchTab('cfg')">
+                <i class="bi bi-list-ol"></i> Derivasi CFG
+            </button>
+        </li>
+    </ul>
+
+    <!-- ============ TAB PDA ============ -->
+    <div id="tab-pda" class="tab-pane-custom">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card-panel">
+                    <h5><i class="bi bi-pencil-square"></i> Definisi PDA</h5>
+                    <div class="mb-3">
+                        <label class="form-label">Contoh Preset</label><br>
+                        <button class="btn btn-outline-soft example-btn" onclick="loadPdaExample('0n1n')">PDA: 0ⁿ1ⁿ</button>
+                        <button class="btn btn-outline-soft example-btn" onclick="loadPdaExample('palindrome')">PDA: Palindrom (0,1) genap</button>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Definisi PDA (JSON)</label>
+                        <textarea class="form-control mono" id="pdaJson" rows="14" spellcheck="false"></textarea>
+                        <div class="form-text">
+                            Field <code>push</code> berupa list, elemen TERAKHIR = top of stack setelah push.
+                            Gunakan <code>"eps"</code> untuk transisi tanpa membaca input.
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">String Uji</label>
+                        <input type="text" class="form-control mono" id="pdaTestString" placeholder="contoh: 0011">
+                    </div>
+                    <div id="pdaError" class="alert alert-danger alert-custom d-none"></div>
+                    <button class="btn btn-primary-gradient" id="btnPdaSim" onclick="runPdaSimulation()">
+                        <i class="bi bi-play-fill"></i> Jalankan Simulasi PDA
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div id="pdaResultBox" class="result-box card-panel">
+                    <div id="pdaResultStatus" class="result-status mb-2"></div>
+                    <p id="pdaResultReason" class="text-secondary mb-3"></p>
+
+                    <div class="divider-label">Jejak Konfigurasi PDA (state, input tersisa, isi stack)</div>
+                    <div class="table-responsive">
+                        <table class="table trace-table">
+                            <thead>
+                                <tr><th>#</th><th>State</th><th>Baca</th><th>Pop</th><th>Push</th><th>Stack Setelahnya (top di kanan)</th><th>Sisa Input</th></tr>
+                            </thead>
+                            <tbody id="pdaTraceBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ TAB CFG ============ -->
+    <div id="tab-cfg" class="tab-pane-custom d-none">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <div class="card-panel">
+                    <h5><i class="bi bi-pencil-square"></i> Definisi CFG</h5>
+                    <div class="mb-3">
+                        <label class="form-label">Contoh Preset</label><br>
+                        <button class="btn btn-outline-soft example-btn" onclick="loadCfgExample('0n1n')">CFG: 0ⁿ1ⁿ</button>
+                        <button class="btn btn-outline-soft example-btn" onclick="loadCfgExample('balanced')">CFG: Kurung Seimbang</button>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Definisi CFG (JSON)</label>
+                        <textarea class="form-control mono" id="cfgJson" rows="12" spellcheck="false"></textarea>
+                        <div class="form-text">Gunakan <code>"eps"</code> pada produksi untuk merepresentasikan string kosong (&epsilon;).</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">String Target</label>
+                        <input type="text" class="form-control mono" id="cfgTestString" placeholder="contoh: 0011">
+                    </div>
+                    <div id="cfgError" class="alert alert-danger alert-custom d-none"></div>
+                    <button class="btn btn-primary-gradient" id="btnCfgDerive" onclick="runCfgDerivation()">
+                        <i class="bi bi-play-fill"></i> Cari Derivasi
+                    </button>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div id="cfgResultBox" class="result-box card-panel">
+                    <div id="cfgResultStatus" class="result-status mb-2"></div>
+                    <p id="cfgResultReason" class="text-secondary mb-3"></p>
+
+                    <div class="divider-label">Langkah Derivasi (Leftmost Derivation)</div>
+                    <div id="cfgStepsContainer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function switchTab(tab) {
+    document.getElementById("tab-pda").classList.toggle("d-none", tab !== "pda");
+    document.getElementById("tab-cfg").classList.toggle("d-none", tab !== "cfg");
+    document.getElementById("tab-pda-btn").classList.toggle("active", tab === "pda");
+    document.getElementById("tab-cfg-btn").classList.toggle("active", tab === "cfg");
+}
+
+// ============ PDA ============
+const PDA_EXAMPLES = {
+    "0n1n": {
+        pda: {
+            states: ["q0", "q1", "q2"],
+            input_alphabet: ["0", "1"],
+            stack_alphabet: ["Z", "X"],
+            transitions: [
+                { from: "q0", input: "0", pop: "Z", to: "q0", push: ["Z", "X"] },
+                { from: "q0", input: "0", pop: "X", to: "q0", push: ["X", "X"] },
+                { from: "q0", input: "1", pop: "X", to: "q1", push: [] },
+                { from: "q1", input: "1", pop: "X", to: "q1", push: [] },
+                { from: "q1", input: "eps", pop: "Z", to: "q2", push: ["Z"] },
+                { from: "q0", input: "eps", pop: "Z", to: "q2", push: ["Z"] }
+            ],
+            start_state: "q0",
+            start_stack_symbol: "Z",
+            accept_states: ["q2"]
+        },
+        test: "0011"
+    },
+    palindrome: {
+        pda: {
+            states: ["q0", "q1", "q2"],
+            input_alphabet: ["0", "1"],
+            stack_alphabet: ["Z", "0", "1"],
+            transitions: [
+                { from: "q0", input: "0", pop: "Z", to: "q0", push: ["Z", "0"] },
+                { from: "q0", input: "1", pop: "Z", to: "q0", push: ["Z", "1"] },
+                { from: "q0", input: "0", pop: "0", to: "q0", push: ["0", "0"] },
+                { from: "q0", input: "0", pop: "1", to: "q0", push: ["1", "0"] },
+                { from: "q0", input: "1", pop: "0", to: "q0", push: ["0", "1"] },
+                { from: "q0", input: "1", pop: "1", to: "q0", push: ["1", "1"] },
+                { from: "q0", input: "eps", pop: "Z", to: "q1", push: ["Z"] },
+                { from: "q0", input: "eps", pop: "0", to: "q1", push: ["0"] },
+                { from: "q0", input: "eps", pop: "1", to: "q1", push: ["1"] },
+                { from: "q1", input: "0", pop: "0", to: "q1", push: [] },
+                { from: "q1", input: "1", pop: "1", to: "q1", push: [] },
+                { from: "q1", input: "eps", pop: "Z", to: "q2", push: ["Z"] }
+            ],
+            start_state: "q0",
+            start_stack_symbol: "Z",
+            accept_states: ["q2"]
+        },
+        test: "0110"
+    }
+};
+
+function loadPdaExample(key) {
+    const ex = PDA_EXAMPLES[key];
+    document.getElementById("pdaJson").value = JSON.stringify(ex.pda, null, 2);
+    document.getElementById("pdaTestString").value = ex.test;
+    hideError("pdaError");
+}
+window.addEventListener("DOMContentLoaded", () => {
+    loadPdaExample("0n1n");
+    loadCfgExample("0n1n");
+});
+
+async function runPdaSimulation() {
+    hideError("pdaError");
+    const btn = document.getElementById("btnPdaSim");
+    setButtonLoading(btn, true);
+    try {
+        const pda = JSON.parse(document.getElementById("pdaJson").value);
+        const testString = document.getElementById("pdaTestString").value;
+        const data = await callApi("/api/pda/simulate", { pda: pda, test_string: testString });
+        renderPdaResult(data.result);
+    } catch (err) {
+        showError("pdaError", "Error: " + err.message);
+    } finally {
+        setButtonLoading(btn, false, '<i class="bi bi-play-fill"></i> Jalankan Simulasi PDA');
+    }
+}
+
+function renderPdaResult(result) {
+    const box = document.getElementById("pdaResultBox");
+    box.classList.add("show");
+    box.classList.remove("result-accepted", "result-rejected");
+    box.classList.add(result.accepted ? "result-accepted" : "result-rejected");
+
+    const statusEl = document.getElementById("pdaResultStatus");
+    statusEl.className = "result-status " + (result.accepted ? "accepted" : "rejected");
+    statusEl.innerHTML = result.accepted
+        ? '<i class="bi bi-check-circle-fill"></i> STRING DITERIMA'
+        : '<i class="bi bi-x-circle-fill"></i> STRING DITOLAK';
+    document.getElementById("pdaResultReason").textContent = result.reason;
+
+    document.getElementById("pdaTraceBody").innerHTML = result.trace.map((t, i) => `
+        <tr>
+            <td>${i}</td>
+            <td>${t.state}</td>
+            <td>${t.read ?? "-"}</td>
+            <td>${t.popped ?? "-"}</td>
+            <td>${t.pushed ? t.pushed.join(" ") : "-"}</td>
+            <td>[ ${t.stack ? t.stack.join(" ") : (t.stack_after ? t.stack_after.join(" ") : "")} ]</td>
+            <td>${t.remaining_input ?? ""}</td>
+        </tr>`).join("");
+}
+
+// ============ CFG ============
+const CFG_EXAMPLES = {
+    "0n1n": {
+        cfg: {
+            variables: ["S"],
+            terminals: ["0", "1"],
+            productions: { S: [["0", "S", "1"], ["eps"]] },
+            start_symbol: "S"
+        },
+        test: "0011"
+    },
+    balanced: {
+        cfg: {
+            variables: ["S"],
+            terminals: ["(", ")"],
+            productions: { S: [["(", "S", ")"], ["S", "S"], ["eps"]] },
+            start_symbol: "S"
+        },
+        test: "(())()"
+    }
+};
+
+function loadCfgExample(key) {
+    const ex = CFG_EXAMPLES[key];
+    document.getElementById("cfgJson").value = JSON.stringify(ex.cfg, null, 2);
+    document.getElementById("cfgTestString").value = ex.test;
+    hideError("cfgError");
+}
+
+async function runCfgDerivation() {
+    hideError("cfgError");
+    const btn = document.getElementById("btnCfgDerive");
+    setButtonLoading(btn, true);
+    try {
+        const cfg = JSON.parse(document.getElementById("cfgJson").value);
+        const testString = document.getElementById("cfgTestString").value;
+        const data = await callApi("/api/cfg/derive", { cfg: cfg, test_string: testString });
+        renderCfgResult(data.result);
+    } catch (err) {
+        showError("cfgError", "Error: " + err.message);
+    } finally {
+        setButtonLoading(btn, false, '<i class="bi bi-play-fill"></i> Cari Derivasi');
+    }
+}
+
+function renderCfgResult(result) {
+    const box = document.getElementById("cfgResultBox");
+    box.classList.add("show");
+    box.classList.remove("result-accepted", "result-rejected");
+    box.classList.add(result.found ? "result-accepted" : "result-rejected");
+
+    const statusEl = document.getElementById("cfgResultStatus");
+    statusEl.className = "result-status " + (result.found ? "accepted" : "rejected");
+    statusEl.innerHTML = result.found
+        ? '<i class="bi bi-check-circle-fill"></i> DERIVASI DITEMUKAN'
+        : '<i class="bi bi-x-circle-fill"></i> DERIVASI TIDAK DITEMUKAN';
+    document.getElementById("cfgResultReason").textContent = result.reason;
+
+    const container = document.getElementById("cfgStepsContainer");
+    if (result.steps.length === 0) {
+        container.innerHTML = "";
+        return;
+    }
+    container.innerHTML = result.steps.map((s, i) => `
+        <div class="step-item">
+            <span class="step-title">Langkah ${i}</span>
+            <div class="mono" style="font-size: 1rem;">${escapeHtml(s)}</div>
+        </div>
+    `).join("");
+}
+</script>
+{% endblock %}

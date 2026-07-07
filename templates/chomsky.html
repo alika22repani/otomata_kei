@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Modul Chomsky & CNF - AutomataLab{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+
+    <div class="mb-4">
+        <span class="badge-pill-soft mb-2"><i class="bi bi-diagram-2"></i> Modul 4</span>
+        <h2 class="section-title">Hierarki Chomsky & Chomsky Normal Form (CNF)</h2>
+        <p class="section-subtitle mb-0">Pahami klasifikasi bahasa formal menurut Noam Chomsky, lalu konversikan CFG Anda menjadi CNF dan uji keanggotaan string menggunakan algoritma CYK.</p>
+    </div>
+
+    <!-- ============ TABEL HIERARKI CHOMSKY ============ -->
+    <h5 class="mb-3"><i class="bi bi-diagram-3"></i> Hierarki Chomsky</h5>
+    <div class="row g-3 mb-5">
+        {% for item in hierarchy %}
+        <div class="col-md-6 col-lg-3">
+            <div class="hierarchy-card">
+                <span class="hierarchy-type-badge" style="background: rgba(99,102,241,0.18); color: #818cf8;">{{ item.type }}</span>
+                <h6 class="fw-bold">{{ item.name }}</h6>
+                <p class="text-secondary small mb-2">{{ item.description }}</p>
+                <div class="production-chip">{{ item.rule_form }}</div>
+                <p class="text-secondary small mt-2 mb-0"><i class="bi bi-cpu"></i> Mesin: {{ item.machine }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="theory-box">
+        <strong><i class="bi bi-book"></i> Chomsky Normal Form (CNF):</strong><br>
+        Bentuk baku CFG di mana setiap produksi berbentuk <code>A &rarr; BC</code> (dua non-terminal) atau
+        <code>A &rarr; a</code> (satu terminal), kecuali <code>S &rarr; &epsilon;</code> untuk start symbol.
+        Konversi CFG &rarr; CNF melalui 5 langkah: <strong>START &rarr; TERM &rarr; BIN &rarr; DEL &rarr; UNIT</strong>.
+        Bentuk CNF ini memungkinkan pengecekan keanggotaan string secara efisien menggunakan algoritma
+        <strong>CYK (Cocke-Younger-Kasami)</strong> dengan kompleksitas O(n&sup3;).
+    </div>
+
+    <div class="row g-4">
+        <!-- ============ KOLOM KIRI: INPUT ============ -->
+        <div class="col-lg-5">
+            <div class="card-panel">
+                <h5><i class="bi bi-pencil-square"></i> Definisi CFG</h5>
+                <div class="mb-3">
+                    <label class="form-label">Contoh Preset</label><br>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('ab')">S &rarr; AB | &epsilon;</button>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('long')">Produksi Panjang</button>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Definisi CFG (JSON)</label>
+                    <textarea class="form-control mono" id="cfgJson" rows="10" spellcheck="false"></textarea>
+                    <div class="form-text">Gunakan <code>"eps"</code> untuk produksi epsilon (&epsilon;).</div>
+                </div>
+                <div id="cnfError" class="alert alert-danger alert-custom d-none"></div>
+                <button class="btn btn-primary-gradient mb-2" id="btnConvert" onclick="runConversion()">
+                    <i class="bi bi-arrow-repeat"></i> Konversi ke CNF
+                </button>
+
+                <div class="divider-label">Uji Keanggotaan String (CYK)</div>
+                <div class="mb-3">
+                    <label class="form-label">String Uji</label>
+                    <input type="text" class="form-control mono" id="testString" placeholder="contoh: aab">
+                </div>
+                <button class="btn btn-outline-soft" id="btnCyk" onclick="runCyk()">
+                    <i class="bi bi-table"></i> Jalankan Algoritma CYK
+                </button>
+                <p class="form-text mt-2">Catatan: jalankan konversi CNF terlebih dahulu sebelum menjalankan CYK, karena CYK membutuhkan grammar dalam bentuk CNF.</p>
+            </div>
+        </div>
+
+        <!-- ============ KOLOM KANAN: HASIL ============ -->
+        <div class="col-lg-7">
+            <div id="conversionBox" class="result-box card-panel">
+                <h5><i class="bi bi-list-check"></i> Langkah Konversi CFG &rarr; CNF</h5>
+                <div id="stepsContainer"></div>
+
+                <div class="divider-label">Grammar Hasil (CNF)</div>
+                <div id="finalCnfDisplay"></div>
+            </div>
+
+            <div id="cykBox" class="result-box card-panel">
+                <div id="cykResultStatus" class="result-status mb-2"></div>
+                <p id="cykResultReason" class="text-secondary mb-3"></p>
+                <div class="divider-label">Tabel CYK (table[panjang][posisi_awal])</div>
+                <div class="table-responsive">
+                    <table class="table cyk-table" id="cykTable"></table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const EXAMPLES = {
+    ab: {
+        cfg: {
+            variables: ["S", "A", "B"],
+            terminals: ["a", "b"],
+            productions: { S: [["A", "B"], ["eps"]], A: [["a"], ["A", "A"]], B: [["b"]] },
+            start_symbol: "S"
+        },
+        test: "aab"
+    },
+    long: {
+        cfg: {
+            variables: ["S", "A", "B", "C"],
+            terminals: ["a", "b", "c"],
+            productions: { S: [["A", "B", "C", "a"]], A: [["a"]], B: [["b"]], C: [["c"]] },
+            start_symbol: "S"
+        },
+        test: "abca"
+    }
+};
+
+function loadExample(key) {
+    const ex = EXAMPLES[key];
+    document.getElementById("cfgJson").value = JSON.stringify(ex.cfg, null, 2);
+    document.getElementById("testString").value = ex.test;
+    hideError("cnfError");
+}
+window.addEventListener("DOMContentLoaded", () => loadExample("ab"));
+
+let lastCnf = null;
+
+function formatProductions(productions) {
+    return Object.entries(productions).map(([variable, rules]) => {
+        const ruleStr = rules.map(r => r.map(sym => sym === "eps" ? "ε" : sym).join(" ")).join(" | ");
+        return `<div class="production-chip">${escapeHtml(variable)} &rarr; ${escapeHtml(ruleStr)}</div>`;
+    }).join("");
+}
+
+async function runConversion() {
+    hideError("cnfError");
+    const btn = document.getElementById("btnConvert");
+    setButtonLoading(btn, true);
+    try {
+        const cfg = JSON.parse(document.getElementById("cfgJson").value);
+        const data = await callApi("/api/cnf/convert", { cfg: cfg });
+        renderConversionResult(data.result);
+    } catch (err) {
+        showError("cnfError", "Error: " + err.message);
+    } finally {
+        setButtonLoading(btn, false, '<i class="bi bi-arrow-repeat"></i> Konversi ke CNF');
+    }
+}
+
+function renderConversionResult(result) {
+    lastCnf = result.cnf;
+    document.getElementById("cykBox").classList.remove("show");
+    const box = document.getElementById("conversionBox");
+    box.classList.add("show");
+
+    document.getElementById("stepsContainer").innerHTML = result.steps.map(step => `
+        <div class="step-item">
+            <div class="step-title">${escapeHtml(step.title)}</div>
+            <div class="step-desc">${escapeHtml(step.description)}</div>
+            <div>${formatProductions(Object.fromEntries(Object.entries(step.productions).map(([k, v]) => [k, v.map(r => r.split(" "))])))}</div>
+        </div>
+    `).join("");
+
+    document.getElementById("finalCnfDisplay").innerHTML = `
+        <p class="text-secondary small">Start symbol: <strong>${escapeHtml(result.cnf.start_symbol)}</strong></p>
+        ${formatProductions(result.cnf.productions)}
+    `;
+}
+
+async function runCyk() {
+    hideError("cnfError");
+    if (!lastCnf) {
+        showError("cnfError", "Jalankan konversi CFG ke CNF terlebih dahulu sebelum menjalankan CYK.");
+        return;
+    }
+    const btn = document.getElementById("btnCyk");
+    setButtonLoading(btn, true);
+    try {
+        const testString = document.getElementById("testString").value;
+        const data = await callApi("/api/cnf/cyk", { cnf: lastCnf, test_string: testString });
+        renderCykResult(data.result, testString);
+    } catch (err) {
+        showError("cnfError", "Error: " + err.message);
+    } finally {
+        setButtonLoading(btn, false, '<i class="bi bi-table"></i> Jalankan Algoritma CYK');
+    }
+}
+
+function renderCykResult(result, testString) {
+    document.getElementById("conversionBox").classList.remove("show");
+    const box = document.getElementById("cykBox");
+    box.classList.add("show");
+    box.classList.remove("result-accepted", "result-rejected");
+    box.classList.add(result.accepted ? "result-accepted" : "result-rejected");
+
+    const statusEl = document.getElementById("cykResultStatus");
+    statusEl.className = "result-status " + (result.accepted ? "accepted" : "rejected");
+    statusEl.innerHTML = result.accepted
+        ? '<i class="bi bi-check-circle-fill"></i> STRING DITERIMA GRAMMAR'
+        : '<i class="bi bi-x-circle-fill"></i> STRING DITOLAK GRAMMAR';
+    document.getElementById("cykResultReason").textContent = result.reason;
+
+    const table = document.getElementById("cykTable");
+    if (!result.table || result.table.length === 0) {
+        table.innerHTML = "<tr><td>String kosong - lihat penjelasan di atas.</td></tr>";
+        return;
+    }
+
+    const n = testString.length;
+    let html = "<thead><tr><th>Panjang \\ Mulai</th>";
+    for (let i = 0; i < n; i++) html += `<th>${i} (${escapeHtml(testString[i])})</th>`;
+    html += "</tr></thead><tbody>";
+
+    for (let length = 1; length <= n; length++) {
+        html += `<tr><th>${length}</th>`;
+        for (let start = 0; start < n; start++) {
+            if (start + length > n) {
+                html += "<td></td>";
+                continue;
+            }
+            const cell = result.table[length][start];
+            const filled = cell && cell.length > 0;
+            html += `<td class="${filled ? 'cyk-cell-filled' : ''}">${filled ? cell.join(",") : "-"}</td>`;
+        }
+        html += "</tr>";
+    }
+    html += "</tbody>";
+    table.innerHTML = html;
+}
+</script>
+{% endblock %}

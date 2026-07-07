@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Modul Regex - AutomataLab{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+
+    <div class="mb-4">
+        <span class="badge-pill-soft mb-2"><i class="bi bi-braces"></i> Modul 2</span>
+        <h2 class="section-title">Regular Expression</h2>
+        <p class="section-subtitle mb-0">Masukkan pola regex, lalu uji apakah sebuah string cocok dengan pola tersebut. Prosesnya dilakukan dengan mengonversi regex menjadi NFA (Thompson's Construction).</p>
+    </div>
+
+    <div class="theory-box">
+        <strong><i class="bi bi-book"></i> Ringkasan Teori:</strong><br>
+        Regular Expression setara secara ekspresif dengan Regular Language yang dikenali FSA (DFA/NFA).
+        Operator yang didukung pada modul ini:
+        <code>|</code> (union/OR), <code>*</code> (Kleene Star: 0 atau lebih), <code>+</code> (Kleene Plus: 1 atau lebih),
+        <code>?</code> (opsional: 0 atau 1), serta <code>()</code> untuk grouping.<br>
+        Contoh: <code>(0|1)*01</code> berarti "semua string biner yang berakhiran 01".
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card-panel">
+                <h5><i class="bi bi-pencil-square"></i> Input Regex</h5>
+
+                <div class="mb-3">
+                    <label class="form-label">Contoh Preset</label><br>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('ends01')">(0|1)*01</button>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('aplus')">a+b*</button>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('optional')">ab?c</button>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Pola Regular Expression</label>
+                    <input type="text" class="form-control mono" id="regexInput" placeholder="contoh: (0|1)*01">
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">String Uji</label>
+                    <input type="text" class="form-control mono" id="testString" placeholder="contoh: 1101">
+                </div>
+
+                <div id="regexError" class="alert alert-danger alert-custom d-none"></div>
+
+                <button class="btn btn-primary-gradient" id="btnTest" onclick="runTest()">
+                    <i class="bi bi-play-fill"></i> Uji Kecocokan
+                </button>
+
+                <div class="divider-label">Cara Kerja Internal</div>
+                <p class="form-text mb-1">1. Sisipkan operator konkatenasi eksplisit</p>
+                <p class="form-text mb-1">2. Konversi infix &rarr; postfix (Shunting Yard)</p>
+                <p class="form-text mb-0">3. Bangun NFA dari postfix (Thompson's Construction)</p>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card-panel">
+                <h5><i class="bi bi-diagram-2"></i> Visualisasi NFA Hasil Konversi</h5>
+                <div class="diagram-container">
+                    <div id="network-canvas" style="width:100%; height:320px;"></div>
+                </div>
+            </div>
+
+            <div id="resultBox" class="result-box card-panel">
+                <div id="resultStatus" class="result-status mb-2"></div>
+                <p id="resultReason" class="text-secondary mb-3"></p>
+
+                <div class="divider-label">Bentuk Postfix (Shunting Yard)</div>
+                <p class="mono" id="postfixDisplay" style="color: var(--alab-accent);"></p>
+
+                <div class="divider-label">Jejak Simulasi NFA</div>
+                <div class="table-responsive">
+                    <table class="table trace-table">
+                        <thead><tr><th>Langkah</th><th>Simbol Dibaca</th><th>Himpunan State Aktif</th></tr></thead>
+                        <tbody id="traceBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const EXAMPLES = {
+    ends01: { regex: "(0|1)*01", test: "110101" },
+    aplus: { regex: "a+b*", test: "aaabb" },
+    optional: { regex: "ab?c", test: "ac" }
+};
+
+function loadExample(key) {
+    const ex = EXAMPLES[key];
+    document.getElementById("regexInput").value = ex.regex;
+    document.getElementById("testString").value = ex.test;
+    hideError("regexError");
+}
+
+window.addEventListener("DOMContentLoaded", () => loadExample("ends01"));
+
+let network = null;
+
+function drawNfa(nfa, activeStates = []) {
+    const nodes = nfa.states.map(s => ({
+        id: s,
+        label: s,
+        shape: nfa.accept_states.includes(s) ? "doubleCircle" : "circle",
+        color: activeStates.includes(s)
+            ? { background: "#22d3ee", border: "#0891b2" }
+            : { background: "#1b2540", border: "#6366f1" },
+        font: { color: "#e5e7eb" },
+        borderWidth: 2
+    }));
+
+    const edgesMap = {};
+    for (const [from, trans] of Object.entries(nfa.transitions)) {
+        for (const [symbol, targets] of Object.entries(trans)) {
+            for (const to of targets) {
+                const key = from + "->" + to;
+                if (!edgesMap[key]) edgesMap[key] = { from, to, symbols: [] };
+                edgesMap[key].symbols.push(symbol === "eps" ? "ε" : symbol);
+            }
+        }
+    }
+    const edges = Object.values(edgesMap).map(e => ({
+        from: e.from, to: e.to,
+        label: e.symbols.join(", "),
+        arrows: "to",
+        color: { color: "#6b7280" },
+        font: { color: "#9ca3af", strokeWidth: 0, background: "#0b1120" },
+        smooth: { type: "curvedCW", roundness: e.from === e.to ? 0.6 : 0.2 }
+    }));
+
+    const container = document.getElementById("network-canvas");
+    const data = { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) };
+    const options = { physics: { stabilization: true }, interaction: { hover: true } };
+    network = new vis.Network(container, data, options);
+}
+
+async function runTest() {
+    hideError("regexError");
+    const btn = document.getElementById("btnTest");
+    setButtonLoading(btn, true);
+
+    try {
+        const regex = document.getElementById("regexInput").value;
+        const testString = document.getElementById("testString").value;
+
+        const data = await callApi("/api/regex/test", { regex: regex, test_string: testString });
+        renderResult(data.result);
+    } catch (err) {
+        showError("regexError", "Error: " + err.message);
+    } finally {
+        setButtonLoading(btn, false, '<i class="bi bi-play-fill"></i> Uji Kecocokan');
+    }
+}
+
+function renderResult(result) {
+    const box = document.getElementById("resultBox");
+    box.classList.add("show");
+    box.classList.remove("result-accepted", "result-rejected");
+    box.classList.add(result.simulation.accepted ? "result-accepted" : "result-rejected");
+
+    const statusEl = document.getElementById("resultStatus");
+    statusEl.className = "result-status " + (result.simulation.accepted ? "accepted" : "rejected");
+    statusEl.innerHTML = result.simulation.accepted
+        ? '<i class="bi bi-check-circle-fill"></i> STRING COCOK DENGAN REGEX'
+        : '<i class="bi bi-x-circle-fill"></i> STRING TIDAK COCOK';
+
+    document.getElementById("resultReason").textContent = result.simulation.reason;
+    document.getElementById("postfixDisplay").textContent = result.postfix || "(regex kosong)";
+
+    document.getElementById("traceBody").innerHTML = result.simulation.trace.map(t => `
+        <tr>
+            <td>${t.step}</td>
+            <td>${t.symbol ?? "-"}</td>
+            <td>{ ${t.active_states.join(", ")} }</td>
+        </tr>`).join("");
+
+    drawNfa(result.nfa, result.simulation.final_states || []);
+}
+</script>
+{% endblock %}

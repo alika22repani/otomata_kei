@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}404 - Halaman Tidak Ditemukan{% endblock %}
+
+{% block content %}
+<section class="container py-5 text-center">
+    <h1 class="display-1 fw-bold" style="color: var(--alab-primary-soft);">404</h1>
+    <p class="text-secondary mb-4">Halaman yang Anda cari tidak ditemukan &mdash; sepertinya string ini ditolak oleh routing automaton kami.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary-gradient"><i class="bi bi-house-door"></i> Kembali ke Beranda</a>
+</section>
+{% endblock %}

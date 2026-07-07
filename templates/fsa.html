@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% block title %}Modul FSA - AutomataLab{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+
+    <div class="mb-4">
+        <span class="badge-pill-soft mb-2"><i class="bi bi-diagram-3"></i> Modul 1</span>
+        <h2 class="section-title">Finite State Automata (DFA & NFA)</h2>
+        <p class="section-subtitle mb-0">Definisikan automaton Anda, uji sebuah string, dan lihat visualisasi serta jejak simulasinya secara langkah demi langkah.</p>
+    </div>
+
+    <div class="theory-box">
+        <strong><i class="bi bi-book"></i> Ringkasan Teori:</strong><br>
+        <strong>DFA</strong> (Deterministic Finite Automaton): untuk setiap state dan simbol, hanya ada TEPAT SATU transisi tujuan.
+        Formal: <code>M = (Q, &Sigma;, &delta;, q0, F)</code>.<br>
+        <strong>NFA</strong> (Non-deterministic Finite Automaton): dari satu state dengan satu simbol bisa ada 0, 1, atau lebih transisi tujuan,
+        serta boleh memiliki epsilon-transition (transisi tanpa membaca simbol, ditulis sebagai <code>"eps"</code>).
+        String pada NFA diterima jika ADA MINIMAL SATU jalur yang berakhir di accepting state.<br>
+        Setiap NFA dapat dikonversi menjadi DFA yang setara menggunakan algoritma <strong>Subset Construction</strong>.
+    </div>
+
+    <div class="row g-4">
+        <!-- ============ KOLOM KIRI: INPUT ============ -->
+        <div class="col-lg-5">
+            <div class="card-panel">
+                <h5><i class="bi bi-pencil-square"></i> Definisi Automaton</h5>
+                <p class="form-text mb-3">Gunakan format JSON di bawah ini untuk mendefinisikan automaton Anda, atau pilih salah satu contoh siap pakai.</p>
+
+                <div class="mb-3">
+                    <label class="form-label">Contoh Preset</label><br>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('dfa_ends01')">DFA: berakhiran "01"</button>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('dfa_even0')">DFA: jumlah 0 genap</button>
+                    <button class="btn btn-outline-soft example-btn" onclick="loadExample('nfa_contains01')">NFA: mengandung "01"</button>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Tipe Automaton</label>
+                    <select class="form-select" id="automatonType">
+                        <option value="dfa">DFA (Deterministic)</option>
+                        <option value="nfa">NFA (Non-deterministic)</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Definisi Automaton (JSON)</label>
+                    <textarea class="form-control mono" id="automatonJson" rows="12" spellcheck="false"></textarea>
+                    <div class="form-text">
+                        Format: <code>states</code>, <code>alphabet</code>, <code>transitions</code>,
+                        <code>start_state</code>, <code>accept_states</code>. Gunakan <code>"eps"</code> untuk epsilon-transition pada NFA.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">String Uji</label>
+                    <input type="text" class="form-control mono" id="testString" placeholder="contoh: 1101">
+                </div>
+
+                <div id="fsaError" class="alert alert-danger alert-custom d-none"></div>
+
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="btn btn-primary-gradient" id="btnSimulate" onclick="runSimulation()">
+                        <i class="bi bi-play-fill"></i> Jalankan Simulasi
+                    </button>
+                    <button class="btn btn-outline-soft" id="btnConvert" onclick="runConversion()">
+                        <i class="bi bi-arrow-repeat"></i> Konversi NFA &rarr; DFA
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============ KOLOM KANAN: HASIL ============ -->
+        <div class="col-lg-7">
+            <div class="card-panel">
+                <h5><i class="bi bi-diagram-2"></i> Visualisasi State Diagram</h5>
+                <div class="diagram-container">
+                    <div id="network-canvas" style="width:100%; height:320px;"></div>
+                </div>
+            </div>
+
+            <div id="resultSimBox" class="result-box card-panel">
+                <div id="resultStatus" class="result-status mb-2"></div>
+                <p id="resultReason" class="text-secondary"></p>
+
+                <div class="divider-label">Jejak Simulasi (Trace)</div>
+                <div class="table-responsive">
+                    <table class="table trace-table">
+                        <thead><tr id="traceHead"></tr></thead>
+                        <tbody id="traceBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="resultConvertBox" class="result-box card-panel">
+                <h5><i class="bi bi-arrow-repeat"></i> Hasil Konversi NFA &rarr; DFA</h5>
+                <p class="text-secondary">Setiap state DFA merepresentasikan satu himpunan (subset) state NFA asli.</p>
+                <div class="table-responsive">
+                    <table class="table trace-table">
+                        <thead><tr><th>State DFA</th><th>Himpunan State NFA Asal</th></tr></thead>
+                        <tbody id="conversionMappingBody"></tbody>
+                    </table>
+                </div>
+                <div class="divider-label">Definisi DFA Hasil Konversi (JSON)</div>
+                <pre id="conversionDfaJson" class="p-3 rounded" style="background: var(--alab-bg-soft); font-family: var(--alab-mono); font-size: 0.82rem; white-space: pre-wrap;"></pre>
+                <button class="btn btn-outline-soft mt-2" onclick="useConvertedDfa()"><i class="bi bi-box-arrow-in-down"></i> Gunakan DFA Ini untuk Simulasi</button>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const EXAMPLES = {
+    dfa_ends01: {
+        type: "dfa",
+        automaton: {
+            states: ["q0", "q1", "q2"],
+            alphabet: ["0", "1"],
+            transitions: {
+                q0: { "0": ["q1"], "1": ["q0"] },
+                q1: { "0": ["q1"], "1": ["q2"] },
+                q2: { "0": ["q1"], "1": ["q0"] }
+            },
+            start_state: "q0",
+            accept_states: ["q2"]
+        },
+        test: "1101"
+    },
+    dfa_even0: {
+        type: "dfa",
+        automaton: {
+            states: ["q0", "q1"],
+            alphabet: ["0", "1"],
+            transitions: {
+                q0: { "0": ["q1"], "1": ["q0"] },
+                q1: { "0": ["q0"], "1": ["q1"] }
+            },
+            start_state: "q0",
+            accept_states: ["q0"]
+        },
+        test: "1001010"
+    },
+    nfa_contains01: {
+        type: "nfa",
+        automaton: {
+            states: ["q0", "q1", "q2"],
+            alphabet: ["0", "1", "eps"],
+            transitions: {
+                q0: { "0": ["q0", "q1"], "1": ["q0"] },
+                q1: { "1": ["q2"] },
+                q2: { "0": ["q2"], "1": ["q2"] }
+            },
+            start_state: "q0",
+            accept_states: ["q2"]
+        },
+        test: "100101"
+    }
+};
+
+function loadExample(key) {
+    const ex = EXAMPLES[key];
+    document.getElementById("automatonType").value = ex.type;
+    document.getElementById("automatonJson").value = JSON.stringify(ex.automaton, null, 2);
+    document.getElementById("testString").value = ex.test;
+    hideError("fsaError");
+}
+
+// Muat contoh default saat halaman pertama kali dibuka
+window.addEventListener("DOMContentLoaded", () => loadExample("dfa_ends01"));
+
+let network = null;
+
+/**
+ * Menggambar diagram state automaton menggunakan vis-network,
+ * dengan opsi menyorot (highlight) sebuah state tertentu sebagai
+ * indikator posisi aktif saat simulasi.
+ */
+function drawAutomaton(automaton, activeStates = []) {
+    const nodes = automaton.states.map(s => ({
+        id: s,
+        label: s,
+        shape: automaton.accept_states.includes(s) ? "doubleCircle" : "circle",
+        color: activeStates.includes(s)
+            ? { background: "#22d3ee", border: "#0891b2" }
+            : { background: "#1b2540", border: "#6366f1" },
+        font: { color: "#e5e7eb" },
+        borderWidth: 2
+    }));
+
+    const edgesMap = {};
+    for (const [from, trans] of Object.entries(automaton.transitions)) {
+        for (const [symbol, targets] of Object.entries(trans)) {
+            for (const to of targets) {
+                const key = from + "->" + to;
+                if (!edgesMap[key]) edgesMap[key] = { from, to, symbols: [] };
+                edgesMap[key].symbols.push(symbol === "eps" ? "ε" : symbol);
+            }
+        }
+    }
+    const edges = Object.values(edgesMap).map(e => ({
+        from: e.from, to: e.to,
+        label: e.symbols.join(", "),
+        arrows: "to",
+        color: { color: "#6b7280" },
+        font: { color: "#9ca3af", strokeWidth: 0, background: "#0b1120" },
+        smooth: { type: "curvedCW", roundness: e.from === e.to ? 0.6 : 0.2 }
+    }));
+
+    const container = document.getElementById("network-canvas");
+    const data = { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) };
+    const options = {
+        physics: { stabilization: true, barnesHut: { springLength: 130 } },
+        interaction: { hover: true, zoomView: true }
+    };
+    network = new vis.Network(container, data, options);
+}
+
+function getAutomatonInput() {
+    const raw = document.getElementById("automatonJson").value;
+    return JSON.parse(raw);
+}
+
+async function runSimulation() {
+    hideError("fsaError");
+    const btn = document.getElementById("btnSimulate");
+    setButtonLoading(btn, true);
+
+    try {
+        const automaton = getAutomatonInput();
+        const type = document.getElementById("automatonType").value;
+        const testString = document.getElementById("testString").value;
+
+        drawAutomaton(automaton);
+
+        const data = await callApi("/api/fsa/simulate", {
+            automaton_type: type,
+            automaton: automaton,
+            test_string: testString
+        });
+
+        renderSimulationResult(data.result, type);
+    } catch (err) {
+        showError("fsaError", "Error: " + err.message);
+    } finally {
+        setButtonLoading(btn, false, '<i class="bi bi-play-fill"></i> Jalankan Simulasi');
+    }
+}
+
+function renderSimulationResult(result, type) {
+    const box = document.getElementById("resultSimBox");
+    document.getElementById("resultConvertBox").classList.remove("show");
+    box.classList.add("show");
+    box.classList.remove("result-accepted", "result-rejected");
+    box.classList.add(result.accepted ? "result-accepted" : "result-rejected");
+
+    const statusEl = document.getElementById("resultStatus");
+    statusEl.className = "result-status " + (result.accepted ? "accepted" : "rejected");
+    statusEl.innerHTML = result.accepted
+        ? '<i class="bi bi-check-circle-fill"></i> STRING DITERIMA'
+        : '<i class="bi bi-x-circle-fill"></i> STRING DITOLAK';
+
+    document.getElementById("resultReason").textContent = result.reason;
+
+    const head = document.getElementById("traceHead");
+    const body = document.getElementById("traceBody");
+
+    if (type === "dfa") {
+        head.innerHTML = "<th>Langkah</th><th>Simbol Dibaca</th><th>Dari State</th><th>Ke State</th>";
+        body.innerHTML = result.trace.map(t => `
+            <tr>
+                <td>${t.step}</td>
+                <td>${t.symbol ?? "-"}</td>
+                <td>${t.from ?? "-"}</td>
+                <td>${t.to ?? "(dead)"}</td>
+            </tr>`).join("");
+    } else {
+        head.innerHTML = "<th>Langkah</th><th>Simbol Dibaca</th><th>Himpunan State Aktif</th>";
+        body.innerHTML = result.trace.map(t => `
+            <tr>
+                <td>${t.step}</td>
+                <td>${t.symbol ?? "-"}</td>
+                <td>{ ${t.active_states.join(", ")} }</td>
+            </tr>`).join("");
+    }
+
+    // Highlight final state pada diagram
+    const automaton = getAutomatonInput();
+    const finalStates = type === "dfa"
+        ? [result.final_state].filter(Boolean)
+        : (result.final_states || []);
+    drawAutomaton(automaton, finalStates);
+}
+
+async function runConversion() {
+    hideError("fsaError");
+    const btn = document.getElementById("btnConvert");
+    setButtonLoading(btn, true);
+
+    try {
+        const automaton = getAutomatonInput();
+        const data = await callApi("/api/fsa/nfa-to-dfa", { automaton: automaton });
+        renderConversionResult(data.result);
+    } catch (err) {
+        showError("fsaError", "Error: " + err.message);
+    } finally {
+        setButtonLoading(btn, false, '<i class="bi bi-arrow-repeat"></i> Konversi NFA &rarr; DFA');
+    }
+}
+
+let lastConvertedDfa = null;
+
+function renderConversionResult(result) {
+    document.getElementById("resultSimBox").classList.remove("show");
+    const box = document.getElementById("resultConvertBox");
+    box.classList.add("show");
+
+    lastConvertedDfa = result.dfa;
+
+    document.getElementById("conversionMappingBody").innerHTML = result.state_mapping.map(m => `
+        <tr><td>${m.dfa_state}</td><td>{ ${m.nfa_states.join(", ")} }</td></tr>
+    `).join("");
+
+    document.getElementById("conversionDfaJson").textContent = JSON.stringify(result.dfa, null, 2);
+    drawAutomaton(result.dfa);
+}
+
+function useConvertedDfa() {
+    if (!lastConvertedDfa) return;
+    document.getElementById("automatonType").value = "dfa";
+    document.getElementById("automatonJson").value = JSON.stringify(lastConvertedDfa, null, 2);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+</script>
+{% endblock %}
